@@ -42,7 +42,7 @@
   (() => {
     const c=document.getElementById('game'), ctx=c.getContext('2d'), overlay=document.getElementById('overlay'), start=document.getElementById('start');
     const levelLabel=document.getElementById('levelLabel'), distanceEl=document.getElementById('distance'), title=document.getElementById('title'), copy=document.getElementById('copy'), subtitle=document.getElementById('subtitle');
-    let W,H,dpr,playing=false,level=1,cam=0,last=0,keys={},mouse={x:0,y:0,down:false},player,anchor=null,buildings=[],portal,particles=[],trail=[],shake=0;
+    let W,H,dpr,playing=false,level=1,cam=0,last=0,keys={},mouse={x:0,y:0,down:false},player,anchor=null,buildings=[],drones=[],lasers=[],portal,particles=[],trail=[],shake=0;
     const rand=(a,b)=>a+Math.random()*(b-a), clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
     function resize(){dpr=devicePixelRatio||1; W=innerWidth;H=innerHeight;c.width=W*dpr;c.height=H*dpr;c.style.width=W+'px';c.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0);}
     addEventListener('resize',resize); resize();
@@ -50,6 +50,8 @@
     function makeLevel(){ buildings=[]; let x=380; const count=18+level*3; for(let i=0;i<count;i++){const w=rand(100,190), gap=rand(35,105); x+=gap; const h=rand(100,310)+Math.min(level*16,100); buildings.push({x,w,h,top:0,seed:Math.random(), beacon:i%2===0||i===count-1}); x+=w; }
       // A guaranteed spawn rooftop keeps the player grounded while the next buildings generate ahead.
       buildings.unshift({x:-150,w:460,h:70,seed:.18,beacon:false,start:true});
+      drones=buildings.slice(2).filter((b,i)=>i%3===1).map((b,i)=>({x:b.x+b.w/2+rand(-45,45),y:H-260-rand(20,110),cooldown:1.1+i*.4}));
+      lasers=[];
       player={x:80,y:H-312,vx:0,vy:0,r:12,onGround:true}; cam=0; anchor=null; portal={x:buildings[buildings.length-1].x+buildings.at(-1).w/2,y:H-450}; particles=[]; trail=[]; levelLabel.textContent='Sector '+String(level).padStart(2,'0'); }
     function begin(){level=1;makeLevel();playing=true;overlay.classList.add('hidden');last=performance.now();requestAnimationFrame(loop);}
     function next(){level++; makeLevel(); title.textContent='Keep the rhythm.'; subtitle.textContent='Sector '+String(level).padStart(2,'0')+' // New geometry detected'; copy.textContent='The next portal is farther out. Use the roofs as soft landings, but keep your eyes on the signal.'; overlay.classList.remove('hidden'); start.textContent='Drop back in'; playing=false;}
@@ -72,6 +74,9 @@
         p.x=anchor.x-nx*anchor.len; p.y=anchor.y-ny*anchor.len; const radial=p.vx*nx+p.vy*ny; p.vx-=radial*nx; p.vy-=radial*ny; if(d>760){anchor=null;burst(p.x,p.y,'#ff7d68',7);} }
       p.vx*=Math.pow(.985,dt*60);p.vy*=Math.pow(.997,dt*60);p.x+=p.vx*dt;p.y+=p.vy*dt; if(p.x<0){p.x=0;p.vx=20;} 
       for(const b of buildings){const top=H-230-b.h; if(b.start&&p.x> b.x-10&&p.x<b.x+b.w+10&&p.y+p.r>top&&p.y<top+35&&p.vy>0){p.y=top-p.r;p.vy*= -.18;p.vx*=.82;p.onGround=true;} }
+      for(const d of drones){d.cooldown-=dt; d.y+=(H-280-d.y)*dt*.25; if(d.cooldown<=0&&d.x-cam>-40&&d.x-cam<W+40){const dx=p.x-d.x,dy=p.y-d.y,len=Math.hypot(dx,dy)||1;lasers.push({x:d.x,y:d.y,vx:dx/len*520,vy:dy/len*520,life:2.2});d.cooldown=1.7+Math.random()*.9;}}
+      for(const l of lasers){const ox=l.x,oy=l.y;l.x+=l.vx*dt;l.y+=l.vy*dt;l.life-=dt; if(Math.hypot(l.x-p.x,l.y-p.y)<22||Math.abs((l.y-oy)*p.x-(l.x-ox)*p.y+l.x*oy-l.y*ox)/Math.hypot(l.y-oy,l.x-ox)<9&&Math.hypot(l.x-p.x,l.y-p.y)<90){burst(p.x,p.y,'#ff4d72',24);makeLevel();break;}}
+      lasers=lasers.filter(l=>l.life>0&&l.x>-200&&l.x<cam+W+300&&l.y>-100&&l.y<H+100);
       if(p.y>H+200){burst(p.x,H-60,'#ff7d68',16);makeLevel();}
       const target=clamp(p.x-W*.32,0,Infinity);cam += (target-cam)*Math.min(1,dt*4); trail.push({x:p.x,y:p.y,a:1}); if(trail.length>18)trail.shift();
       if(Math.hypot(p.x-portal.x,p.y-portal.y)<48){burst(portal.x,portal.y,'#65f4ff',35);next();}
@@ -82,6 +87,8 @@
       ctx.fillStyle='#b8f5ff';ctx.globalAlpha=.6;ctx.beginPath();ctx.arc(W*.78, H*.2, 34,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;ctx.fillStyle='#17384a';ctx.beginPath();ctx.arc(W*.8,H*.18,35,0,Math.PI*2);ctx.fill();
       ctx.strokeStyle='#174051';ctx.lineWidth=1;for(let x=(-cam*.16)%70;x<W;x+=70){ctx.beginPath();ctx.moveTo(x,H*.52);ctx.lineTo(x,H);ctx.stroke();}for(let y=H*.55;y<H;y+=35){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
       for(const b of buildings){const sx=b.x-cam,top=H-230-b.h,drawH=H-top; if(sx+b.w<0||sx>W)continue; ctx.fillStyle=b.seed>.5?'#102e3d':'#0d2735';ctx.fillRect(sx,top,b.w,drawH);ctx.fillStyle='#1c4958';ctx.fillRect(sx,top,b.w,4); for(let yy=top+22;yy<H-20;yy+=25)for(let xx=sx+15;xx<sx+b.w-10;xx+=24){const lit=(Math.floor((xx+cam-sx)/24)+Math.floor((yy-top)/25)+Math.floor(b.seed*10))%7===0;ctx.fillStyle=lit?'#f5c97955':'#65f4ff18';ctx.fillRect(xx,yy,5,8);} if(b.beacon){ctx.strokeStyle='#65f4ffaa';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(sx+b.w/2,top);ctx.lineTo(sx+b.w/2,top-20);ctx.stroke();ctx.fillStyle='#65f4ff';ctx.shadowBlur=18;ctx.shadowColor='#65f4ff';ctx.beginPath();ctx.arc(sx+b.w/2,top-25,4,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;}}
+      for(const l of lasers){ctx.strokeStyle='#ff4d72';ctx.shadowBlur=14;ctx.shadowColor='#ff4d72';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(l.x-cam,l.y);ctx.lineTo(l.x-cam-l.vx*.08,l.y-l.vy*.08);ctx.stroke();ctx.shadowBlur=0;}
+      for(const d of drones){const sx=d.x-cam;if(sx<-50||sx>W+50)continue;ctx.fillStyle='#171f35';ctx.strokeStyle='#ff4d72';ctx.lineWidth=2;ctx.shadowBlur=16;ctx.shadowColor='#ff4d72';ctx.beginPath();ctx.arc(sx,d.y,15,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.shadowBlur=0;ctx.fillStyle='#ffb0bc';ctx.beginPath();ctx.arc(sx,d.y,4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#65f4ff88';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(sx-27,d.y);ctx.lineTo(sx+27,d.y);ctx.stroke();}
       const px=player.x-cam,py=player.y; // portal
       const po=portal.x-cam;ctx.save();ctx.translate(po,portal.y);ctx.rotate(performance.now()/1400);ctx.strokeStyle='#65f4ff';ctx.lineWidth=4;ctx.shadowBlur=24;ctx.shadowColor='#65f4ff';ctx.beginPath();ctx.ellipse(0,0,28,44,0,0,Math.PI*2);ctx.stroke();ctx.lineWidth=1;ctx.strokeStyle='#d4ffff';ctx.beginPath();ctx.ellipse(0,0,17,35,0,0,Math.PI*2);ctx.stroke();ctx.restore();
       for(const t of trail){ctx.fillStyle='#65f4ff';ctx.globalAlpha=t.a*.18;ctx.beginPath();ctx.arc(t.x-cam,t.y,4,0,Math.PI*2);ctx.fill();t.a-=.05;}ctx.globalAlpha=1;
