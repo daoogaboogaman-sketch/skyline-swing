@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Skyline Swing</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Space+Mono:wght@400;700&display=swap');
+    :root { --ink:#eaf7ff; --muted:#82a9b9; --cyan:#65f4ff; --coral:#ff7d68; --night:#07131e; }
+    * { box-sizing:border-box; }
+    html,body { margin:0; width:100%; height:100%; overflow:hidden; background:var(--night); color:var(--ink); }
+    body { font-family:'Space Mono', monospace; }
+    #game { display:block; width:100vw; height:100vh; cursor:crosshair; }
+    .hud { position:fixed; inset:0; pointer-events:none; display:flex; justify-content:space-between; padding:28px 34px; z-index:2; }
+    .brand { display:flex; gap:12px; align-items:flex-start; }
+    .brand-mark { width:30px; height:30px; border:2px solid var(--cyan); border-radius:50%; position:relative; box-shadow:0 0 20px #43ecff66; }
+    .brand-mark:after { content:''; position:absolute; left:50%; top:50%; width:6px; height:6px; transform:translate(-50%,-50%); background:var(--coral); border-radius:50%; }
+    .kicker { color:var(--cyan); font-size:10px; letter-spacing:.22em; text-transform:uppercase; margin:1px 0 5px; }
+    h1 { font:700 28px/1 'Barlow Condensed', sans-serif; letter-spacing:.08em; text-transform:uppercase; margin:0; }
+    .stats { text-align:right; font-size:10px; letter-spacing:.15em; color:var(--muted); text-transform:uppercase; }
+    .stats strong { display:block; color:var(--ink); font-size:15px; letter-spacing:.08em; margin-top:5px; }
+    .tip { position:fixed; left:50%; bottom:30px; transform:translateX(-50%); color:#9fc4d0; font-size:11px; letter-spacing:.08em; white-space:nowrap; opacity:.9; z-index:2; }
+    .tip b { color:var(--cyan); }
+    #overlay { position:fixed; inset:0; display:grid; place-items:center; z-index:4; background:radial-gradient(circle at 50% 42%, #11364a99, #06111ce8 65%); transition:opacity .45s ease; }
+    #overlay.hidden { opacity:0; pointer-events:none; }
+    .intro { text-align:center; max-width:560px; padding:34px; }
+    .intro .eyebrow { color:var(--coral); font-size:11px; letter-spacing:.3em; text-transform:uppercase; margin-bottom:20px; }
+    .intro h2 { font:800 clamp(56px,10vw,108px)/.78 'Barlow Condensed', sans-serif; letter-spacing:.01em; text-transform:uppercase; margin:0 0 23px; text-shadow:7px 8px 0 #0a2635; }
+    .intro p { color:#a9cad4; font-size:12px; line-height:1.8; max-width:400px; margin:0 auto 28px; }
+    button { border:1px solid var(--cyan); color:var(--cyan); background:#0b2533cc; font:700 12px 'Space Mono',monospace; letter-spacing:.16em; text-transform:uppercase; padding:14px 23px; cursor:pointer; transition:.2s; }
+    button:hover { color:#06111c; background:var(--cyan); box-shadow:0 0 28px #65f4ff77; }
+    .level-badge { color:var(--muted); font-size:10px; letter-spacing:.2em; text-transform:uppercase; margin-bottom:13px; }
+    @media (max-width:600px) { .hud{padding:20px 18px}.tip{font-size:9px;bottom:18px}.stats{font-size:8px}.stats strong{font-size:12px} }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div class="hud"><div class="brand"><div class="brand-mark"></div><div><div class="kicker">Urban traversal // field test</div><h1>Skyline Swing</h1></div></div><div class="stats"><span id="levelLabel">Sector 01</span><strong id="distance">0000 m</strong></div></div>
+  <div class="tip"><b>CLICK</b> latch &nbsp;·&nbsp; <b>HOLD RIGHT</b> reel in &nbsp;·&nbsp; <b>A / D</b> pump swing</div>
+  <div id="overlay"><div class="intro"><div class="eyebrow">A kinetic rooftop study</div><h2 id="title">Find your line.</h2><div class="level-badge" id="subtitle">The city is moving beneath you.</div><p id="copy">Latch onto the lit anchor points. Build momentum, release at the right moment, and thread the portal above the skyline.</p><button id="start">Enter the skyline</button></div></div>
+  <script>
+  (() => {
+    const c=document.getElementById('game'), ctx=c.getContext('2d'), overlay=document.getElementById('overlay'), start=document.getElementById('start');
+    const levelLabel=document.getElementById('levelLabel'), distanceEl=document.getElementById('distance'), title=document.getElementById('title'), copy=document.getElementById('copy'), subtitle=document.getElementById('subtitle');
+    let W,H,dpr,playing=false,level=1,cam=0,last=0,keys={},mouse={x:0,y:0,down:false},player,anchor=null,buildings=[],portal,particles=[],trail=[],shake=0;
+    const rand=(a,b)=>a+Math.random()*(b-a), clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+    function resize(){dpr=devicePixelRatio||1; W=innerWidth;H=innerHeight;c.width=W*dpr;c.height=H*dpr;c.style.width=W+'px';c.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0);}
+    addEventListener('resize',resize); resize();
+    function worldX(screen){return screen+cam;}
+    function makeLevel(){ buildings=[]; let x=380; const count=18+level*3; for(let i=0;i<count;i++){const w=rand(100,190), gap=rand(35,105); x+=gap; const h=rand(100,310)+Math.min(level*16,100); buildings.push({x,w,h,top:0,seed:Math.random(), beacon:i%2===0||i===count-1}); x+=w; }
+      // A guaranteed spawn rooftop keeps the player grounded while the next buildings generate ahead.
+      buildings.unshift({x:-150,w:460,h:70,seed:.18,beacon:false,start:true});
+      player={x:80,y:H-312,vx:0,vy:0,r:12,onGround:true}; cam=0; anchor=null; portal={x:buildings[buildings.length-1].x+buildings.at(-1).w/2,y:H-450}; particles=[]; trail=[]; levelLabel.textContent='Sector '+String(level).padStart(2,'0'); }
+    function begin(){level=1;makeLevel();playing=true;overlay.classList.add('hidden');last=performance.now();requestAnimationFrame(loop);}
+    function next(){level++; makeLevel(); title.textContent='Keep the rhythm.'; subtitle.textContent='Sector '+String(level).padStart(2,'0')+' // New geometry detected'; copy.textContent='The next portal is farther out. Use the roofs as soft landings, but keep your eyes on the signal.'; overlay.classList.remove('hidden'); start.textContent='Drop back in'; playing=false;}
+    start.onclick=begin;
+    addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if((e.key==='r'||e.key==='R')&&playing){makeLevel();}}); addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+    c.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;}); c.addEventListener('mousedown',e=>{if(e.button===0){mouse.down=true;if(playing) grapple();}}); addEventListener('mouseup',e=>{if(e.button===0){mouse.down=false;anchor=null;}}); c.addEventListener('contextmenu',e=>e.preventDefault()); c.addEventListener('mousedown',e=>{if(e.button===2) mouse.reel=true;}); addEventListener('mouseup',e=>{if(e.button===2)mouse.reel=false;});
+    function grapple(){
+      const clickX=worldX(mouse.x), clickY=mouse.y;
+      for(const b of buildings){
+        const top=H-230-b.h;
+        if(clickX>=b.x&&clickX<=b.x+b.w&&clickY>=top&&clickY<=H){
+          const d=Math.hypot(clickX-player.x,clickY-player.y);
+          if(d<700){anchor={x:clickX,y:clickY,len:d};burst(clickX,clickY,'#65f4ff',5);}
+          return;
+        }
+      }
+    }
+    function burst(x,y,col,n=10){for(let i=0;i<n;i++)particles.push({x,y,vx:rand(-2,2),vy:rand(-3,1),life:1,col});}
+    function update(dt){if(!playing)return; const p=player; const g=1250; p.vy+=g*dt; if(keys['a'])p.vx-=480*dt;if(keys['d'])p.vx+=480*dt; if(anchor){let dx=anchor.x-p.x,dy=anchor.y-p.y,d=Math.hypot(dx,dy)||1,nx=dx/d,ny=dy/d; if(mouse.reel)anchor.len=Math.max(95,anchor.len-240*dt); const tx=-ny,ty=nx; p.vx+=tx*(keys['a']?-300:keys['d']?300:0)*dt; p.vy+=ty*(keys['a']?-300:keys['d']?300:0)*dt; // taut rope: project directly onto the hook radius and remove radial bounce
+        p.x=anchor.x-nx*anchor.len; p.y=anchor.y-ny*anchor.len; const radial=p.vx*nx+p.vy*ny; p.vx-=radial*nx; p.vy-=radial*ny; if(d>760){anchor=null;burst(p.x,p.y,'#ff7d68',7);} }
+      p.vx*=Math.pow(.985,dt*60);p.vy*=Math.pow(.997,dt*60);p.x+=p.vx*dt;p.y+=p.vy*dt; if(p.x<0){p.x=0;p.vx=20;} 
+      for(const b of buildings){const top=H-230-b.h; if(b.start&&p.x> b.x-10&&p.x<b.x+b.w+10&&p.y+p.r>top&&p.y<top+35&&p.vy>0){p.y=top-p.r;p.vy*= -.18;p.vx*=.82;p.onGround=true;} }
+      if(p.y>H+200){burst(p.x,H-60,'#ff7d68',16);makeLevel();}
+      const target=clamp(p.x-W*.32,0,Infinity);cam += (target-cam)*Math.min(1,dt*4); trail.push({x:p.x,y:p.y,a:1}); if(trail.length>18)trail.shift();
+      if(Math.hypot(p.x-portal.x,p.y-portal.y)<48){burst(portal.x,portal.y,'#65f4ff',35);next();}
+      for(const q of particles){q.x+=q.vx;q.y+=q.vy;q.vy+=.08;q.life-=dt*1.8;}particles=particles.filter(q=>q.life>0);distanceEl.textContent=String(Math.max(0,Math.floor((p.x-80)/10))).padStart(4,'0')+' m';
+    }
+    function draw(){ctx.clearRect(0,0,W,H); const grad=ctx.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#081d2c');grad.addColorStop(.62,'#0a1c29');grad.addColorStop(1,'#06111b');ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
+      // atmospheric grid and moon
+      ctx.fillStyle='#b8f5ff';ctx.globalAlpha=.6;ctx.beginPath();ctx.arc(W*.78, H*.2, 34,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;ctx.fillStyle='#17384a';ctx.beginPath();ctx.arc(W*.8,H*.18,35,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle='#174051';ctx.lineWidth=1;for(let x=(-cam*.16)%70;x<W;x+=70){ctx.beginPath();ctx.moveTo(x,H*.52);ctx.lineTo(x,H);ctx.stroke();}for(let y=H*.55;y<H;y+=35){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+      for(const b of buildings){const sx=b.x-cam,top=H-230-b.h,drawH=H-top; if(sx+b.w<0||sx>W)continue; ctx.fillStyle=b.seed>.5?'#102e3d':'#0d2735';ctx.fillRect(sx,top,b.w,drawH);ctx.fillStyle='#1c4958';ctx.fillRect(sx,top,b.w,4); for(let yy=top+22;yy<H-20;yy+=25)for(let xx=sx+15;xx<sx+b.w-10;xx+=24){const lit=(Math.floor((xx+cam-sx)/24)+Math.floor((yy-top)/25)+Math.floor(b.seed*10))%7===0;ctx.fillStyle=lit?'#f5c97955':'#65f4ff18';ctx.fillRect(xx,yy,5,8);} if(b.beacon){ctx.strokeStyle='#65f4ffaa';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(sx+b.w/2,top);ctx.lineTo(sx+b.w/2,top-20);ctx.stroke();ctx.fillStyle='#65f4ff';ctx.shadowBlur=18;ctx.shadowColor='#65f4ff';ctx.beginPath();ctx.arc(sx+b.w/2,top-25,4,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;}}
+      const px=player.x-cam,py=player.y; // portal
+      const po=portal.x-cam;ctx.save();ctx.translate(po,portal.y);ctx.rotate(performance.now()/1400);ctx.strokeStyle='#65f4ff';ctx.lineWidth=4;ctx.shadowBlur=24;ctx.shadowColor='#65f4ff';ctx.beginPath();ctx.ellipse(0,0,28,44,0,0,Math.PI*2);ctx.stroke();ctx.lineWidth=1;ctx.strokeStyle='#d4ffff';ctx.beginPath();ctx.ellipse(0,0,17,35,0,0,Math.PI*2);ctx.stroke();ctx.restore();
+      for(const t of trail){ctx.fillStyle='#65f4ff';ctx.globalAlpha=t.a*.18;ctx.beginPath();ctx.arc(t.x-cam,t.y,4,0,Math.PI*2);ctx.fill();t.a-=.05;}ctx.globalAlpha=1;
+      if(anchor){const ax=anchor.x-cam,ay=anchor.y;ctx.strokeStyle='#a8faff';ctx.lineWidth=1.5;ctx.setLineDash([7,5]);ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(ax,ay);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#65f4ff';ctx.shadowBlur=18;ctx.shadowColor='#65f4ff';ctx.beginPath();ctx.arc(ax,ay,6,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;}
+      ctx.save();ctx.translate(px,py);ctx.rotate(Math.atan2(player.vy,player.vx)*.08);ctx.fillStyle='#ff7d68';ctx.shadowBlur=18;ctx.shadowColor='#ff7d68';ctx.beginPath();ctx.arc(0,0,12,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle='#ffe0d9';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,8,Math.PI*.2,Math.PI*1.6);ctx.stroke();ctx.restore();
+      for(const q of particles){ctx.globalAlpha=q.life;ctx.fillStyle=q.col;ctx.fillRect(q.x-cam,q.y,3,3);}ctx.globalAlpha=1;
+    }
+    function loop(t){const dt=Math.min(.033,(t-last)/1000);last=t;update(dt);draw();if(playing)requestAnimationFrame(loop);}
+    makeLevel(); draw();
+  })();
+  </script>
+</body>
+</html>
