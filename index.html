@@ -47,10 +47,12 @@
     function resize(){dpr=devicePixelRatio||1; W=innerWidth;H=innerHeight;c.width=W*dpr;c.height=H*dpr;c.style.width=W+'px';c.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0);}
     addEventListener('resize',resize); resize();
     function worldX(screen){return screen+cam;}
-    function makeLevel(){ buildings=[]; let x=380; const count=18+level*3; for(let i=0;i<count;i++){const w=rand(100,190), gap=rand(35,105); x+=gap; const h=rand(100,310)+Math.min(level*16,100); buildings.push({x,w,h,top:0,seed:Math.random(), beacon:i%2===0||i===count-1}); x+=w; }
+    function makeLevel(){ buildings=[]; let x=380; const count=22+level*5; for(let i=0;i<count;i++){const w=rand(100,190), gap=rand(35,105); x+=gap; const h=rand(100,310)+Math.min(level*16,130); buildings.push({x,w,h,top:0,seed:Math.random(), beacon:i%2===0||i===count-1}); x+=w; }
       // A guaranteed spawn rooftop keeps the player grounded while the next buildings generate ahead.
       buildings.unshift({x:-150,w:460,h:70,seed:.18,beacon:false,start:true});
-      drones=buildings.slice(2).filter((b,i)=>i%3===1).map((b,i)=>({x:b.x+b.w/2+rand(-45,45),y:H-260-rand(20,110),cooldown:1.1+i*.4}));
+      const droneSlots=buildings.slice(2).filter((b,i)=>i%2===1);
+      const droneCount=Math.min(level,droneSlots.length);
+      drones=droneSlots.filter((b,i)=>i%Math.max(1,Math.floor(droneSlots.length/droneCount))===0).slice(0,droneCount).map((b,i)=>({x:b.x+b.w/2+rand(-45,45),y:H-260-rand(20,110),cooldown:1.1+i*.4}));
       lasers=[];
       player={x:80,y:H-312,vx:0,vy:0,r:12,onGround:true}; cam=0; anchor=null; portal={x:buildings[buildings.length-1].x+buildings.at(-1).w/2,y:H-450}; particles=[]; trail=[]; levelLabel.textContent='Sector '+String(level).padStart(2,'0'); }
     function begin(){level=1;makeLevel();playing=true;overlay.classList.add('hidden');last=performance.now();requestAnimationFrame(loop);}
