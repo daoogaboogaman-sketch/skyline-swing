@@ -35,7 +35,7 @@
 </head>
 <body>
   <canvas id="game"></canvas>
-  <div class="hud"><div class="brand"><div class="brand-mark"></div><div><div class="kicker">Urban traversal // field test</div><h1>Skyline Swing</h1></div></div><div class="stats"><span id="levelLabel">Sector 01</span><strong id="distance">0000 m</strong></div></div>
+  <div class="hud"><div class="brand"><div class="brand-mark"></div><div><div class="kicker">Urban traversal // field test</div><h1>Skyline Swing</h1></div></div><div class="stats"><span id="levelLabel">LEVEL 01</span><strong id="distance">0000 m</strong></div></div>
   <div class="tip"><b>CLICK</b> latch &nbsp;·&nbsp; <b>HOLD RIGHT</b> reel in &nbsp;·&nbsp; <b>A / D</b> pump swing</div>
   <div id="overlay"><div class="intro"><div class="eyebrow">A kinetic rooftop study</div><h2 id="title">Find your line.</h2><div class="level-badge" id="subtitle">The city is moving beneath you.</div><p id="copy">Latch onto the lit anchor points. Build momentum, release at the right moment, and thread the portal above the skyline.</p><button id="start">Enter the skyline</button></div></div>
   <script>
@@ -54,7 +54,7 @@
       const droneCount=Math.min(level,droneSlots.length);
       drones=droneSlots.filter((b,i)=>i%Math.max(1,Math.floor(droneSlots.length/droneCount))===0).slice(0,droneCount).map((b,i)=>({x:b.x+b.w/2+rand(-45,45),y:H-260-rand(20,110),cooldown:1.1+i*.4}));
       lasers=[];
-      player={x:80,y:H-312,vx:0,vy:0,r:12,onGround:true}; cam=0; anchor=null; portal={x:buildings[buildings.length-1].x+buildings.at(-1).w/2,y:H-450}; particles=[]; trail=[]; levelLabel.textContent='Sector '+String(level).padStart(2,'0'); }
+      player={x:80,y:H-312,vx:0,vy:0,r:12,onGround:true}; cam=0; anchor=null; portal={x:buildings[buildings.length-1].x+buildings.at(-1).w/2,y:H-450}; particles=[]; trail=[]; levelLabel.textContent='LEVEL '+String(level).padStart(2,'0'); }
     function begin(){level=1;makeLevel();playing=true;overlay.classList.add('hidden');last=performance.now();requestAnimationFrame(loop);}
     function next(){level++; makeLevel(); title.textContent='Keep the rhythm.'; subtitle.textContent='Sector '+String(level).padStart(2,'0')+' // New geometry detected'; copy.textContent='The next portal is farther out. Use the roofs as soft landings, but keep your eyes on the signal.'; overlay.classList.remove('hidden'); start.textContent='Drop back in'; playing=false;}
     start.onclick=begin;
