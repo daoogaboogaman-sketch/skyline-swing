@@ -66,7 +66,7 @@
       for(const d of drones){
         if(Math.hypot(clickX-d.x,clickY-d.y)<30){
           const len=Math.hypot(clickX-player.x,clickY-player.y);
-          if(len<760){anchor={x:d.x,y:d.y,len,drone:d,capture:0,angle:Math.atan2(d.y-player.y,d.x-player.x)};burst(d.x,d.y,'#ff4d72',8);}
+          if(len<760){anchor={x:d.x,y:d.y,len,drone:d,capture:0,angle:Math.atan2(d.y-player.y,d.x-player.x)};player.vx*=.45;player.vy*=.45;burst(d.x,d.y,'#ff4d72',8);}
           return;
         }
       }
@@ -84,7 +84,7 @@
         p.x=anchor.x-nx*anchor.len; p.y=anchor.y-ny*anchor.len; const radial=p.vx*nx+p.vy*ny; p.vx-=radial*nx; p.vy-=radial*ny; if(d>760){anchor=null;burst(p.x,p.y,'#ff7d68',7);} }
       p.vx*=Math.pow(.985,dt*60);p.vy*=Math.pow(.997,dt*60);p.x+=p.vx*dt;p.y+=p.vy*dt; if(p.x<0){p.x=0;p.vx=20;} 
       for(const b of buildings){const top=H-230-b.h; if(b.start&&p.x> b.x-10&&p.x<b.x+b.w+10&&p.y+p.r>top&&p.y<top+35&&p.vy>0){p.y=top-p.r;p.vy*= -.18;p.vx*=.82;p.onGround=true;} }
-      for(const d of drones){d.cooldown-=dt; if(anchor&&anchor.drone===d){anchor.capture+=dt;anchor.angle+=(keys['a']?-1:keys['d']?1:1)*dt*4;const radius=Math.max(72,anchor.len*.72);d.x=p.x+Math.cos(anchor.angle)*radius;d.y=p.y+Math.sin(anchor.angle)*radius;anchor.x=d.x;anchor.y=d.y;if(anchor.capture>1.05){burst(d.x,d.y,'#ff4d72',28);p.vx+=Math.cos(anchor.angle)*260;p.vy-=520;drones=drones.filter(item=>item!==d);anchor=null;}} else d.y+=(H-280-d.y)*dt*.25; if(d.cooldown<=0&&d.x-cam>-40&&d.x-cam<W+40){const dx=p.x-d.x,dy=p.y-d.y,len=Math.hypot(dx,dy)||1;lasers.push({x:d.x,y:d.y,vx:dx/len*520,vy:dy/len*520,life:2.2});d.cooldown=1.7+Math.random()*.9;}}
+      for(const d of drones){d.cooldown-=dt; if(anchor&&anchor.drone===d){anchor.capture+=dt;anchor.angle+=(keys['a']?-1:keys['d']?1:1)*dt*4;const radius=Math.max(72,anchor.len*.72);d.x=p.x+Math.cos(anchor.angle)*radius;d.y=p.y+Math.sin(anchor.angle)*radius;anchor.x=d.x;anchor.y=d.y;p.vx*=.965;p.vy*=.965;if(anchor.capture>1.05){burst(d.x,d.y,'#ff4d72',28);p.vx+=Math.cos(anchor.angle)*260;p.vy-=520;drones=drones.filter(item=>item!==d);anchor=null;}} else d.y+=(H-280-d.y)*dt*.25; if(!anchor||anchor.drone!==d){if(d.cooldown<=0&&d.x-cam>-40&&d.x-cam<W+40){const dx=p.x-d.x,dy=p.y-d.y,len=Math.hypot(dx,dy)||1;lasers.push({x:d.x,y:d.y,vx:dx/len*520,vy:dy/len*520,life:2.2});d.cooldown=1.7+Math.random()*.9;}}}
       for(const l of lasers){const ox=l.x,oy=l.y;l.x+=l.vx*dt;l.y+=l.vy*dt;l.life-=dt; if(Math.hypot(l.x-p.x,l.y-p.y)<22||Math.abs((l.y-oy)*p.x-(l.x-ox)*p.y+l.x*oy-l.y*ox)/Math.hypot(l.y-oy,l.x-ox)<9&&Math.hypot(l.x-p.x,l.y-p.y)<90){burst(p.x,p.y,'#ff4d72',24);makeLevel();break;}}
       lasers=lasers.filter(l=>l.life>0&&l.x>-200&&l.x<cam+W+300&&l.y>-100&&l.y<H+100);
       if(p.y>H+200){burst(p.x,H-60,'#ff7d68',16);makeLevel();}
